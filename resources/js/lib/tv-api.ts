@@ -44,7 +44,12 @@ export type Playlist = {
     importedAt: string | null;
 };
 
-export type Network = { shared: boolean; addresses: string[] };
+export type Network = {
+    shared: boolean;
+    /** The likeliest to work first. */
+    addresses: string[];
+    qr: { size: number; path: string } | null;
+};
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
     const response = await fetch(url, {
@@ -59,10 +64,10 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
     return (await response.json()) as T;
 }
 
-async function post(url: string, body: object): Promise<void> {
+async function post(url: string, body: object): Promise<Response> {
     const token = /(?:^|; )XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1];
 
-    await fetch(url, {
+    return fetch(url, {
         method: 'POST',
         headers: {
             Accept: 'application/json',
@@ -108,16 +113,66 @@ export function fetchPlayback(
     return getJson(`/guide/channels/${id}/play`, signal);
 }
 
-export function saveFavourite(id: number, on: boolean): Promise<void> {
-    return post(`/channels/${id}/favourite`, { on });
+export async function saveFavourite(id: number, on: boolean): Promise<void> {
+    await post(`/channels/${id}/favourite`, { on });
 }
 
-export function reportPlayback(
+export async function reportPlayback(
     id: number,
     ok: boolean,
     relayed: boolean,
 ): Promise<void> {
-    return post(`/channels/${id}/report`, { ok, relayed });
+    await post(`/channels/${id}/report`, { ok, relayed });
+}
+
+/** Asks the launcher, through the server, to do something the page cannot. */
+export async function askServer(
+    action: 'quit' | 'share' | 'unshare',
+): Promise<boolean> {
+    try {
+        return (await post('/server', { action })).ok;
+    } catch {
+        return false;
+    }
+}
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** Waits until the server has stopped answering. */
+export async function serverIsOff(): Promise<boolean> {
+    for (let attempt = 0; attempt < 20; attempt++) {
+        await wait(500);
+
+        try {
+            await fetch('/server', { signal: AbortSignal.timeout(3000) });
+        } catch {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/** Waits for the server to come back from its restart, sharing or not. */
+export async function serverSharing(shared: boolean): Promise<boolean> {
+    for (let attempt = 0; attempt < 60; attempt++) {
+        await wait(1000);
+
+        try {
+            const now = await getJson<{ shared: boolean }>(
+                '/server',
+                AbortSignal.timeout(3000),
+            );
+
+            if (now.shared === shared) {
+                return true;
+            }
+        } catch {
+            // Still restarting.
+        }
+    }
+
+    return false;
 }
 
 const regionNames =

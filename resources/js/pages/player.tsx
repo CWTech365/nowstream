@@ -5,6 +5,7 @@ import {
     Heart,
     LayoutList,
     Maximize,
+    Power,
     Undo2,
     Volume2,
     VolumeX,
@@ -21,6 +22,7 @@ import { ChannelLogo } from '@/components/tv/channel-logo';
 import { Guide } from '@/components/tv/guide';
 import { NowPlaying } from '@/components/tv/now-playing';
 import { PlaylistForm } from '@/components/tv/playlist-form';
+import { PowerDialog, TurnedOff } from '@/components/tv/power';
 import { SettingsDialog } from '@/components/tv/settings-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -52,6 +54,8 @@ type Props = {
     themes: SavedTheme[];
     suggestedPlaylist: string;
     network: Network;
+    /** On the computer NowStream runs on, where it can be turned off. */
+    canControl: boolean;
     version: string;
 };
 
@@ -73,22 +77,55 @@ function subscribeToWidth(callback: () => void) {
 }
 
 export default function Player(props: Props) {
-    if (props.playlists.length === 0) {
+    const { surface } = useTheme(props.themes);
+    const [off, setOff] = useState(false);
+    const [asking, setAsking] = useState(false);
+
+    if (off) {
         return (
-            <Setup
-                suggestedPlaylist={props.suggestedPlaylist}
-                themes={props.themes}
-            />
+            <>
+                <Head title="Off" />
+                <TurnedOff surface={surface} />
+            </>
         );
     }
 
-    return <Television {...props} />;
+    const onPower = props.canControl ? () => setAsking(true) : undefined;
+    const power = (
+        <PowerDialog
+            open={asking}
+            onOpenChange={setAsking}
+            onOff={() => setOff(true)}
+            surface={surface}
+        />
+    );
+
+    if (props.playlists.length === 0) {
+        return (
+            <>
+                <Setup
+                    suggestedPlaylist={props.suggestedPlaylist}
+                    themes={props.themes}
+                    onPower={onPower}
+                />
+                {power}
+            </>
+        );
+    }
+
+    return (
+        <>
+            <Television {...props} onPower={onPower} powerOpen={asking} />
+            {power}
+        </>
+    );
 }
 
 function Setup({
     suggestedPlaylist,
     themes,
-}: Pick<Props, 'suggestedPlaylist' | 'themes'>) {
+    onPower,
+}: Pick<Props, 'suggestedPlaylist' | 'themes'> & { onPower?: () => void }) {
     const { surface } = useTheme(themes);
 
     return (
@@ -113,6 +150,11 @@ function Setup({
                     </p>
                 </div>
                 <PlaylistForm initialUrl={suggestedPlaylist} />
+                {onPower && (
+                    <Button variant="ghost" onClick={onPower} className="-ml-3">
+                        <Power /> Turn off NowStream
+                    </Button>
+                )}
             </div>
         </main>
     );
@@ -123,8 +165,11 @@ function Television({
     lastChannel,
     themes,
     network,
+    canControl,
     version,
-}: Props) {
+    onPower,
+    powerOpen,
+}: Props & { onPower?: () => void; powerOpen: boolean }) {
     const theme = useTheme(themes);
     const [savedLayout, saveLayout] = useLayout();
     const [recent, setRecent] = useState<Channel[]>([]);
@@ -313,6 +358,7 @@ function Television({
             // Escape has just closed the settings.
             event.defaultPrevented ||
             settingsOpen ||
+            powerOpen ||
             event.ctrlKey ||
             event.metaKey ||
             event.altKey ||
@@ -487,6 +533,7 @@ function Television({
                     onPlay={watch}
                     onFavourite={toggleFavourite}
                     onSettings={() => setSettingsOpen(true)}
+                    onPower={onPower}
                     layout={layout}
                     wide={isWide}
                 >
@@ -611,6 +658,7 @@ function Television({
                 onOpenChange={setSettingsOpen}
                 playlists={playlists}
                 network={network}
+                canControl={canControl}
                 version={version}
                 theme={theme}
                 themes={themes}

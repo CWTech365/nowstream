@@ -84,7 +84,7 @@ jobs:
         run: |
           home="$(cygpath -w "$RUNNER_TEMP")\\nowstream"
           ./NowStream-Windows-x64.exe --no-browser --home "$home" &
-          bash packaging/smoke-test.sh http://127.0.0.1:1560 || { cat "$RUNNER_TEMP/nowstream/launcher.log"; exit 1; }
+          bash packaging/smoke-test.sh http://127.0.0.1:1560 && bash packaging/control-test.sh http://127.0.0.1:1560 || { cat "$RUNNER_TEMP/nowstream/launcher.log"; exit 1; }
 
       - uses: actions/upload-artifact@v7
         with:
@@ -123,7 +123,7 @@ jobs:
         run: |
           mkdir try && tar -xzf "NowStream-${{ matrix.name }}.tar.gz" -C try
           try/nowstream/nowstream --no-browser > server.log 2>&1 &
-          bash packaging/smoke-test.sh http://127.0.0.1:1560 || { cat server.log; exit 1; }
+          bash packaging/smoke-test.sh http://127.0.0.1:1560 && bash packaging/control-test.sh http://127.0.0.1:1560 || { cat server.log; exit 1; }
 
       - uses: actions/upload-artifact@v7
         with:

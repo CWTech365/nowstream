@@ -1,9 +1,9 @@
-**New in 1.1**
+**New in 1.2**
 
-- A new logo, font and colours. The highlighted channel, the one you are watching, favourites and off-air channels are easier to tell apart, and dark channel logos can now be seen.
-- Themes: four ready-made ones, or make your own from four colours. Themes are shared between your devices, and with other people as a short code.
-- Layouts for each device: list, logos or compact, where the picture and categories go, category order, and a TV size.
-- The guide shows recently watched channels, and the arrow keys now reach search and Settings.
+- A power button in the top bar turns NowStream off. Closing the page has never stopped it, and now there is an easy way to.
+- Settings shares NowStream with your other devices in one press, and shows a code to scan with a phone or iPad.
+- Settings now fits on a phone screen.
+- The [README](https://github.com/CWTech365/nowstream#readme) has step-by-step guides for setting up, turning off and connecting each device.
 
 Your playlists and favourites are kept when you update. **Android:** uninstall the old app before installing this one, then connect it to your computer again.
 

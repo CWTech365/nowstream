@@ -1,4 +1,11 @@
-import { Clock, Heart, LayoutGrid, Search, Settings } from 'lucide-react';
+import {
+    Clock,
+    Heart,
+    LayoutGrid,
+    Power,
+    Search,
+    Settings,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Brand } from '@/components/tv/brand';
@@ -25,6 +32,8 @@ type Props = {
     onPlay: (channel: Channel) => void;
     onFavourite: (channel: Channel) => void;
     onSettings: () => void;
+    /** Only on the computer NowStream runs on. */
+    onPower?: () => void;
     layout: Layout;
     wide: boolean;
     /** What sits beside the small picture. */
@@ -99,6 +108,7 @@ export function Guide({
     onPlay,
     onFavourite,
     onSettings,
+    onPower,
     layout,
     wide,
     children,
@@ -200,6 +210,13 @@ export function Guide({
         } else if (target.matches('[data-settings]')) {
             next = {
                 ArrowLeft: search(),
+                ArrowDown: rows(),
+                ArrowUp: stay,
+                ArrowRight: first('[data-power]') ?? stay,
+            }[key];
+        } else if (target.matches('[data-power]')) {
+            next = {
+                ArrowLeft: first('[data-settings]'),
                 ArrowDown: rows(),
                 ArrowUp: stay,
                 ArrowRight: stay,
@@ -366,6 +383,18 @@ export function Guide({
                 >
                     <Settings />
                 </Button>
+                {onPower && (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        data-power
+                        onClick={onPower}
+                        aria-label="Turn off NowStream"
+                        className="-ml-2 shrink-0"
+                    >
+                        <Power />
+                    </Button>
+                )}
             </header>
 
             <div

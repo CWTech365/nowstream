@@ -2,21 +2,23 @@
 # Starts NowStream on http://127.0.0.1:1560. Your playlists and favourites are
 # kept outside this folder, so updating is just replacing it.
 #
-#   ./nowstream            only this computer can connect
-#   ./nowstream --share    phones, tablets and TVs on your network can too
+#   ./nowstream            open NowStream
+#   ./nowstream --share    let phones, tablets and TVs on your network use it too
 #   ./nowstream --no-browser
+#
+# To stop it, use the power button in NowStream or press Ctrl+C.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 port=${NOWSTREAM_PORT:-1560}
-bind=127.0.0.1
+share=
 browser=yes
 
 for option in "$@"; do
     case $option in
-        --share) bind=0.0.0.0 ;;
+        --share) share=yes ;;
         --no-browser) browser=no ;;
-        *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
+        *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 2 ;;
     esac
 done
 
@@ -49,31 +51,87 @@ opcache.enable=1
 opcache.max_accelerated_files=20000
 INI
 
+# The page leaves what it wants here: quit, share or unshare.
+control="$data/control"
+share_file="$data/share-on-home-network"
+rm -f "$control"
+[ -z "$share" ] && [ -f "$share_file" ] && share=yes
+
 export PHPRC="$data/php"
 export APP_KEY="$(cat "$data/app.key")"
 export APP_URL="http://127.0.0.1:$port"
 export DB_DATABASE="$data/nowstream.sqlite"
 export LARAVEL_STORAGE_PATH="$data/storage"
-export NOWSTREAM_APP="$here/app" NOWSTREAM_BIND="$bind" NOWSTREAM_PORT="$port"
+export NOWSTREAM_APP="$here/app" NOWSTREAM_PORT="$port" NOWSTREAM_CONTROL="$control"
 
 cd "$here/app"
 "$here/frankenphp" php-cli artisan migrate --force --no-interaction
 "$here/frankenphp" php-cli artisan view:cache --no-interaction
 
-echo "NowStream is at http://127.0.0.1:$port (press Ctrl+C to stop)"
+server=
+action=
 
-if [ "$bind" = 0.0.0.0 ]; then
-    if [ "$(uname)" = Darwin ]; then
-        address=$(ipconfig getifaddr en0 || true)
-    else
-        address=$(hostname -I 2>/dev/null | cut -d' ' -f1 || true)
-    fi
-    [ -z "$address" ] || echo "On other devices, open http://$address:$port"
-fi
+# Somebody watching keeps a connection open, so it is not given long to finish.
+stop_server() {
+    kill "$server" 2>/dev/null || return 0
+    for _ in 1 2 3; do
+        kill -0 "$server" 2>/dev/null || return 0
+        sleep 1
+    done
+    kill -9 "$server" 2>/dev/null || true
+}
+
+trap 'action=quit; [ -z "$server" ] || stop_server' INT TERM HUP
+
+echo "NowStream is at http://127.0.0.1:$port (press Ctrl+C to stop)"
 
 if [ "$browser" = yes ]; then
     opener=$(command -v open || command -v xdg-open || true)
     [ -z "$opener" ] || (sleep 2; "$opener" "http://127.0.0.1:$port" >/dev/null 2>&1 || true) &
 fi
 
-exec "$here/frankenphp" run --config Caddyfile
+while [ "$action" != quit ]; do
+    action=
+    NOWSTREAM_BIND=127.0.0.1
+    NOWSTREAM_ADDRESS=
+
+    if [ -n "$share" ]; then
+        NOWSTREAM_BIND=0.0.0.0
+        if [ "$(uname)" = Darwin ]; then
+            card=$(route -n get default 2>/dev/null | awk '/interface:/ { print $2 }' || true)
+            NOWSTREAM_ADDRESS=$(ipconfig getifaddr "${card:-en0}" || true)
+        else
+            NOWSTREAM_ADDRESS=$(hostname -I 2>/dev/null | cut -d' ' -f1 || true)
+        fi
+        [ -z "$NOWSTREAM_ADDRESS" ] || echo "On other devices, open http://$NOWSTREAM_ADDRESS:$port"
+    fi
+
+    export NOWSTREAM_BIND NOWSTREAM_ADDRESS
+    "$here/frankenphp" run --config Caddyfile &
+    server=$!
+
+    while [ -z "$action" ] && kill -0 "$server" 2>/dev/null; do
+        if [ -f "$control" ]; then
+            action=$(cat "$control")
+            rm -f "$control"
+            # The page is still waiting for its answer.
+            sleep 1
+            stop_server
+        else
+            sleep 1
+        fi
+    done
+
+    code=0
+    wait "$server" 2>/dev/null || code=$?
+    server=
+
+    case $action in
+        quit) ;;
+        share) share=yes; : > "$share_file" ;;
+        unshare) share=; rm -f "$share_file" ;;
+        *) exit "$code" ;;
+    esac
+done
+
+echo 'NowStream is off.'

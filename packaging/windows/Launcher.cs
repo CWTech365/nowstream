@@ -81,6 +81,7 @@ namespace NowStream
         readonly ToolStripMenuItem share;
         readonly Splash splash = new Splash();
         readonly string shareFile;
+        readonly System.Windows.Forms.Timer requests = new System.Windows.Forms.Timer { Interval = 500 };
         public int ExitCode;
 
         public Tray(Options options)
@@ -114,6 +115,30 @@ namespace NowStream
             // Creating the handle lets background work reach this thread.
             var handle = splash.Handle;
             Start(true);
+
+            requests.Tick += delegate { FollowRequest(); };
+            requests.Start();
+        }
+
+        /// <summary>The page leaves a note when someone uses its buttons.</summary>
+        void FollowRequest()
+        {
+            string request;
+
+            try
+            {
+                if (!File.Exists(server.ControlFile)) return;
+                request = File.ReadAllText(server.ControlFile);
+                File.Delete(server.ControlFile);
+            }
+            catch (IOException) { return; }
+            catch (UnauthorizedAccessException) { return; }
+
+            // The page is still waiting for its answer.
+            Thread.Sleep(500);
+
+            if (request == "quit") Quit(0);
+            else if ((request == "share") != options.Share) ToggleSharing();
         }
 
         void Start(bool firstTime)
@@ -175,6 +200,7 @@ namespace NowStream
 
         void Quit(int code)
         {
+            requests.Stop();
             ExitCode = code;
             icon.Visible = false;
             server.Stop();
@@ -230,6 +256,7 @@ namespace NowStream
             data = Path.Combine(options.Home, "data");
         }
 
+        public string ControlFile { get { return Path.Combine(data, "control"); } }
         string Runtime { get { return Path.Combine(app, "runtime"); } }
         string Site { get { return Path.Combine(app, "app"); } }
 
@@ -240,6 +267,7 @@ namespace NowStream
                 Directory.CreateDirectory(Path.Combine(data, "storage", name));
             }
 
+            File.Delete(ControlFile);
             if (!Directory.Exists(app)) Unpack(progress);
 
             var database = Path.Combine(data, "nowstream.sqlite");
@@ -418,6 +446,8 @@ namespace NowStream
             env["LARAVEL_STORAGE_PATH"] = Path.Combine(data, "storage");
             env["NOWSTREAM_APP"] = Site.Replace('\\', '/');
             env["NOWSTREAM_BIND"] = options.Share ? "0.0.0.0" : "127.0.0.1";
+            env["NOWSTREAM_ADDRESS"] = HomeAddress() ?? "";
+            env["NOWSTREAM_CONTROL"] = ControlFile;
             env["NOWSTREAM_PORT"] = options.Port.ToString();
 
             var started = new Process { StartInfo = info };

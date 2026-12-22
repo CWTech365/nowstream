@@ -8,6 +8,11 @@ return [
     // other devices can open.
     'bind' => env('NOWSTREAM_BIND', '127.0.0.1'),
     'port' => (int) env('NOWSTREAM_PORT', 1560),
+    'address' => env('NOWSTREAM_ADDRESS'),
+
+    // The file the launcher watches for requests to share or turn off. Without
+    // a launcher there is nobody to act on them, so the page does not offer it.
+    'control' => env('NOWSTREAM_CONTROL'),
 
     // Offered on the first-run screen. Users can connect any other M3U link.
     'suggested_playlist' => env('NOWSTREAM_SUGGESTED_PLAYLIST', 'https://iptv-org.github.io/iptv/index.m3u'),
