@@ -1,12 +1,14 @@
 # Builds NowStream.exe: the launcher with the server and the app packed inside.
 #
-#   build.ps1 -Version 1.0.0 -App app.zip -FrankenPhp frankenphp-windows-x86_64.zip -Out NowStream.exe
+#   build.ps1 -Version 1.0.0 -App app.zip -FrankenPhp frankenphp-windows-x86_64.zip -WebView2 webview2.zip -Out NowStream.exe
 #
 # app.zip holds the output of packaging/build-app.sh in a folder called "app".
+# webview2.zip is Microsoft's package for showing the page in a window.
 param(
     [Parameter(Mandatory)][string]$Version,
     [Parameter(Mandatory)][string]$App,
     [Parameter(Mandatory)][string]$FrankenPhp,
+    [Parameter(Mandatory)][string]$WebView2,
     [Parameter(Mandatory)][string]$Out
 )
 $ErrorActionPreference = 'Stop'
@@ -14,6 +16,8 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
 $expected = (Get-Content "$PSScriptRoot\..\frankenphp.sha256" | Where-Object { $_ -match 'windows-x86_64\.zip$' }).Split(' ')[0]
 if ((Get-FileHash $FrankenPhp -Algorithm SHA256).Hash -ne $expected) { throw 'The FrankenPHP download does not match packaging/frankenphp.sha256.' }
+$expected = (Get-Content "$PSScriptRoot\webview2.sha256").Split(' ')[0]
+if ((Get-FileHash $WebView2 -Algorithm SHA256).Hash -ne $expected) { throw 'The WebView2 download does not match packaging/windows/webview2.sha256.' }
 
 $work = Join-Path ([IO.Path]::GetTempPath()) "nowstream-build-$PID"
 New-Item -ItemType Directory $work | Out-Null
@@ -44,6 +48,16 @@ try {
         $in.CopyTo($to); $to.Dispose(); $in.Dispose()
     }
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($target, $crt.FullName, 'runtime/vcruntime140.dll', 'Optimal') | Out-Null
+    $source.Dispose()
+
+    $source = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $WebView2))
+    foreach ($name in 'lib/net462/Microsoft.Web.WebView2.Core.dll', 'lib/net462/Microsoft.Web.WebView2.WinForms.dll', 'runtimes/win-x64/native/WebView2Loader.dll', 'LICENSE.txt') {
+        $entry = $source.GetEntry($name)
+        if (-not $entry) { throw "$name is missing from the WebView2 download." }
+        $file = if ($name -eq 'LICENSE.txt') { 'webview2-license.txt' } else { $entry.Name }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, "$work\$file")
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($target, "$work\$file", "runtime/$file", 'Optimal') | Out-Null
+    }
     $target.Dispose(); $source.Dispose()
 
     $number = if ($Version -match '^(\d+\.\d+\.\d+)') { "$($Matches[1]).0" } else { '0.0.0.0' }
@@ -59,7 +73,8 @@ namespace NowStream { static class BuildInfo { public const string Version = "$V
         "/win32icon:$PSScriptRoot\..\..\public\favicon.ico" "/win32manifest:$PSScriptRoot\app.manifest" `
         "/resource:$work\runtime.zip,runtime.zip" "/resource:$(Resolve-Path $App),app.zip" `
         /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
-        "$PSScriptRoot\Launcher.cs" "$work\BuildInfo.cs"
+        "/reference:$work\Microsoft.Web.WebView2.Core.dll" "/reference:$work\Microsoft.Web.WebView2.WinForms.dll" `
+        "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\Setup.cs" "$PSScriptRoot\Window.cs" "$work\BuildInfo.cs"
     if ($LASTEXITCODE -ne 0) { throw 'The launcher did not compile.' }
     Get-Item $Out | Select-Object Name, Length
 } finally {

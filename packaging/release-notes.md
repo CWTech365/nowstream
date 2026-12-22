@@ -1,9 +1,11 @@
-**New in 1.2**
+**New in 1.3**
 
-- A power button in the top bar turns NowStream off. Closing the page has never stopped it, and now there is an easy way to.
-- Settings shares NowStream with your other devices in one press, and shows a code to scan with a phone or iPad.
-- Settings now fits on a phone screen.
-- The [README](https://github.com/CWTech365/nowstream#readme) has step-by-step guides for setting up, turning off and connecting each device.
+- On Windows, NowStream is now an app you install. It has its own window, a place in the Start menu, and uninstalls like any other app.
+- Closing the window turns NowStream off, unless you are sharing it with your other devices.
+- Opening a newer download updates the one you have.
+- Fixed: NowStream did not start on Windows when the user name had a space in it.
+
+The window starts with the standard theme and layout. If you chose others in your browser, pick them once more in Settings.
 
 Your playlists and favourites are kept when you update. **Android:** uninstall the old app before installing this one, then connect it to your computer again.
 

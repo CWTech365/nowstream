@@ -12,6 +12,7 @@ permissions:
 
 env:
   FRANKENPHP: https://github.com/php/frankenphp/releases/download/v1.13.6
+  WEBVIEW2: https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4402.50/microsoft.web.webview2.1.0.4402.50.nupkg
 
 jobs:
   app:
@@ -77,14 +78,12 @@ jobs:
         shell: powershell
         run: |
           curl.exe -fsSLO "$env:FRANKENPHP/frankenphp-windows-x86_64.zip"
-          packaging/windows/build.ps1 -Version $env:VERSION -App app.zip -FrankenPhp frankenphp-windows-x86_64.zip -Out "$PWD\NowStream-Windows-x64.exe"
+          curl.exe -fsSL -o webview2.zip $env:WEBVIEW2
+          packaging/windows/build.ps1 -Version $env:VERSION -App app.zip -FrankenPhp frankenphp-windows-x86_64.zip -WebView2 webview2.zip -Out "$PWD\NowStream-Windows-x64.exe"
 
       - name: Try it
         shell: bash
-        run: |
-          home="$(cygpath -w "$RUNNER_TEMP")\\nowstream"
-          ./NowStream-Windows-x64.exe --no-browser --home "$home" &
-          bash packaging/smoke-test.sh http://127.0.0.1:1560 && bash packaging/control-test.sh http://127.0.0.1:1560 || { cat "$RUNNER_TEMP/nowstream/launcher.log"; exit 1; }
+        run: bash packaging/windows/try.sh ./NowStream-Windows-x64.exe "$RUNNER_TEMP"
 
       - uses: actions/upload-artifact@v7
         with:

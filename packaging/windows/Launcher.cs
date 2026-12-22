@@ -1,6 +1,6 @@
-// NowStream.exe: unpacks the bundled server on first start, runs it, and sits in
-// the system tray. Written for the C# 5 compiler that ships with Windows, so a
-// release needs no extra build tools.
+// NowStream.exe: installs itself, unpacks the bundled server on first start, runs
+// it, and shows it in a window. Written for the C# 5 compiler that ships with
+// Windows, so a release needs no extra build tools.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -26,36 +26,90 @@ namespace NowStream
 {
     static class Program
     {
+        [DllImport("user32.dll")]
+        static extern bool AllowSetForegroundWindow(int process);
+
         [STAThread]
         static int Main(string[] args)
         {
             var options = Options.Parse(args);
             Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
 
-            bool first;
-
-            using (new Mutex(true, "Local\\NowStream-" + options.Port, out first))
+            // The window's own files are unpacked with the server.
+            AppDomain.CurrentDomain.AssemblyResolve += (sender, wanted) =>
             {
-                if (!first)
+                var file = Path.Combine(new Server(options).Runtime, new AssemblyName(wanted.Name).Name + ".dll");
+                return File.Exists(file) ? Assembly.LoadFrom(file) : null;
+            };
+
+            try
+            {
+                if (options.Uninstall)
                 {
-                    // Already running: a second double-click means "show me the TV".
-                    if (options.OpenBrowser) Server.OpenBrowser(options.Port);
+                    Setup.Uninstall(options);
                     return 0;
                 }
 
-                var tray = new Tray(options);
-                Application.Run(tray);
-                return tray.ExitCode;
+                if (options.ShowWindow && Setup.Handle(options)) return 0;
+            }
+            catch (Exception e)
+            {
+                if (options.Quiet) Console.Error.WriteLine(e.Message);
+                else MessageBox.Show(e.Message, "NowStream", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 1;
+            }
+
+            bool first;
+
+            using (new Mutex(true, options.MutexName, out first))
+            {
+                if (!first)
+                {
+                    // Already running: opening it again means "show me the TV".
+                    if (options.ShowWindow) ShowRunning(options);
+                    return 0;
+                }
+
+                using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, options.MutexName + "-show"))
+                {
+                    var tray = new Tray(options, show);
+                    Application.Run(tray);
+                    return tray.ExitCode;
+                }
+            }
+        }
+
+        static void ShowRunning(Options options)
+        {
+            EventWaitHandle show;
+
+            if (EventWaitHandle.TryOpenExisting(options.MutexName + "-show", out show))
+            {
+                AllowSetForegroundWindow(-1);
+                show.Set();
+                show.Dispose();
+            }
+            else
+            {
+                // Versions before 1.3 have no window.
+                Server.OpenBrowser(options.Port);
             }
         }
     }
 
     class Options
     {
+        static readonly string DefaultHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NowStream");
+
         public int Port = 1560;
         public bool Share;
-        public bool OpenBrowser = true;
-        public string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NowStream");
+        public bool ShowWindow = true;
+        public bool Uninstall;
+        public bool Quiet;
+        public string Home = DefaultHome;
+
+        public string MutexName { get { return "Local\\NowStream-" + Port; } }
 
         public static Options Parse(string[] args)
         {
@@ -64,12 +118,21 @@ namespace NowStream
             for (var i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--share") options.Share = true;
-                else if (args[i] == "--no-browser") options.OpenBrowser = false;
+                else if (args[i] == "--no-browser") options.ShowWindow = false;
+                else if (args[i] == "--uninstall") options.Uninstall = true;
+                // Installs or removes without asking or opening anything.
+                else if (args[i] == "--quiet") options.Quiet = true;
                 else if (args[i] == "--port" && i + 1 < args.Length) int.TryParse(args[++i], out options.Port);
                 else if (args[i] == "--home" && i + 1 < args.Length) options.Home = Path.GetFullPath(args[++i]);
             }
 
             return options;
+        }
+
+        /// <summary>What the installed copy must be told to use the same place.</summary>
+        public string ForCopy()
+        {
+            return ((Home == DefaultHome ? "" : "--home \"" + Home + "\" ") + (Port == 1560 ? "" : "--port " + Port)).Trim();
         }
     }
 
@@ -79,12 +142,16 @@ namespace NowStream
         readonly Server server;
         readonly NotifyIcon icon;
         readonly ToolStripMenuItem share;
-        readonly Splash splash = new Splash();
+        readonly Control ui = new Control();
         readonly string shareFile;
         readonly System.Windows.Forms.Timer requests = new System.Windows.Forms.Timer { Interval = 500 };
+        Window window;
+        bool ready;
+        bool quitting;
+        bool useBrowser;
         public int ExitCode;
 
-        public Tray(Options options)
+        public Tray(Options options, EventWaitHandle show)
         {
             this.options = options;
             server = new Server(options);
@@ -95,7 +162,8 @@ namespace NowStream
             share.Click += delegate { ToggleSharing(); };
 
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Open NowStream", null, delegate { Server.OpenBrowser(options.Port); });
+            menu.Items.Add("Open NowStream", null, delegate { Open(); });
+            menu.Items.Add("Open in my browser", null, delegate { Server.OpenBrowser(options.Port); });
             menu.Items.Add(share);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quit", null, delegate { Quit(0); });
@@ -107,17 +175,71 @@ namespace NowStream
                 ContextMenuStrip = menu,
                 Visible = true
             };
-            icon.DoubleClick += delegate { Server.OpenBrowser(options.Port); };
-            icon.BalloonTipClicked += delegate { Server.OpenBrowser(options.Port); };
-
-            server.Stopped += message => splash.BeginInvoke((Action)(() => Fail(message)));
+            icon.DoubleClick += delegate { Open(); };
+            icon.BalloonTipClicked += delegate { Open(); };
 
             // Creating the handle lets background work reach this thread.
-            var handle = splash.Handle;
-            Start(true);
+            var handle = ui.Handle;
+            server.Stopped += message => ui.BeginInvoke((Action)(() => Fail(message)));
+            ThreadPool.RegisterWaitForSingleObject(show, delegate { ui.BeginInvoke((Action)Open); }, null, -1, false);
+
+            if (options.ShowWindow) Open();
+            Start();
 
             requests.Tick += delegate { FollowRequest(); };
             requests.Start();
+        }
+
+        void Open()
+        {
+            if (quitting) return;
+
+            if (useBrowser)
+            {
+                Server.OpenBrowser(options.Port);
+                return;
+            }
+
+            if (window == null)
+            {
+                window = new Window(Path.Combine(options.Home, "window-place"));
+                window.FormClosed += delegate { WindowClosed(); };
+                window.Show();
+                if (ready) OpenPage();
+            }
+
+            window.ComeForward();
+        }
+
+        async void OpenPage()
+        {
+            var opened = window;
+
+            try
+            {
+                await opened.Open(server.Runtime, Path.Combine(options.Home, "window"), Server.Address(options.Port));
+            }
+            catch (Exception e)
+            {
+                // Closed while it was loading.
+                if (window != opened) return;
+
+                // A few Windows 10 computers do not have WebView2.
+                Log("Using the browser, because the window did not open: " + e.Message);
+                useBrowser = true;
+                opened.Close();
+                Open();
+            }
+        }
+
+        /// <summary>Closing the window turns NowStream off, unless other devices may be using it.</summary>
+        void WindowClosed()
+        {
+            window = null;
+            if (quitting || useBrowser) return;
+
+            if (options.Share) icon.ShowBalloonTip(10000, "NowStream is still on", "Your other devices can keep watching. To turn it off, right-click this icon and choose Quit.", ToolTipIcon.Info);
+            else Quit(0);
         }
 
         /// <summary>The page leaves a note when someone uses its buttons.</summary>
@@ -141,9 +263,9 @@ namespace NowStream
             else if ((request == "share") != options.Share) ToggleSharing();
         }
 
-        void Start(bool firstTime)
+        void Start()
         {
-            var progress = new Progress<int>(splash.Show);
+            var progress = new Progress<int>(percent => { if (window != null) window.ShowProgress(percent); });
 
             Task.Run(() =>
             {
@@ -151,18 +273,21 @@ namespace NowStream
                 server.Start();
             }).ContinueWith(task =>
             {
-                splash.Hide();
+                if (quitting) return;
 
                 if (task.IsFaulted)
                 {
                     Fail(task.Exception.GetBaseException().Message);
-                }
-                else if (firstTime && options.OpenBrowser)
-                {
-                    Server.OpenBrowser(options.Port);
+                    return;
                 }
 
-                if (!task.IsFaulted && options.Share)
+                if (!ready)
+                {
+                    ready = true;
+                    if (window != null) OpenPage();
+                }
+
+                if (options.Share)
                 {
                     var address = Server.HomeAddress();
                     icon.ShowBalloonTip(10000, "Sharing on your home network",
@@ -182,58 +307,32 @@ namespace NowStream
             else File.Delete(shareFile);
 
             server.Stop();
-            Start(false);
+            Start();
+        }
+
+        void Log(string message)
+        {
+            Directory.CreateDirectory(options.Home);
+            File.AppendAllText(Path.Combine(options.Home, "launcher.log"), DateTime.Now.ToString("s") + " " + message + "\r\n");
         }
 
         void Fail(string message)
         {
-            Directory.CreateDirectory(options.Home);
-            File.AppendAllText(Path.Combine(options.Home, "launcher.log"), DateTime.Now.ToString("s") + " " + message + "\r\n");
-
-            if (options.OpenBrowser)
-            {
-                MessageBox.Show(message, "NowStream", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-
+            Log(message);
+            if (options.ShowWindow) MessageBox.Show(message, "NowStream", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Quit(1);
         }
 
         void Quit(int code)
         {
+            if (quitting) return;
+            quitting = true;
             requests.Stop();
             ExitCode = code;
             icon.Visible = false;
+            if (window != null) window.Close();
             server.Stop();
             ExitThread();
-        }
-    }
-
-    class Splash : Form
-    {
-        readonly ProgressBar bar = new ProgressBar { Dock = DockStyle.Bottom, Height = 14 };
-
-        public Splash()
-        {
-            Text = "NowStream";
-            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            StartPosition = FormStartPosition.CenterScreen;
-            ControlBox = false;
-            ClientSize = new Size(360, 90);
-            Padding = new Padding(20);
-            Controls.Add(new Label
-            {
-                Text = "Setting up NowStream. This only happens once per version.",
-                Font = new Font("Segoe UI", 9.5f),
-                Dock = DockStyle.Fill
-            });
-            Controls.Add(bar);
-        }
-
-        public void Show(int percent)
-        {
-            bar.Value = Math.Min(100, percent);
-            if (!Visible) Show();
         }
     }
 
@@ -257,7 +356,7 @@ namespace NowStream
         }
 
         public string ControlFile { get { return Path.Combine(data, "control"); } }
-        string Runtime { get { return Path.Combine(app, "runtime"); } }
+        public string Runtime { get { return Path.Combine(app, "runtime"); } }
         string Site { get { return Path.Combine(app, "app"); } }
 
         public void Prepare(IProgress<int> progress)
@@ -384,7 +483,8 @@ namespace NowStream
                 {
                     using (WebRequest.Create("http://127.0.0.1:" + options.Port + "/up").GetResponse())
                     {
-                        RemoveOldVersions();
+                        // Thousands of files, so nobody waits for it.
+                        Task.Run((Action)RemoveOldVersions);
                         return;
                     }
                 }
@@ -540,7 +640,20 @@ namespace NowStream
 
         public static void OpenBrowser(int port)
         {
-            Process.Start(new ProcessStartInfo("http://127.0.0.1:" + port + "/") { UseShellExecute = true });
+            OpenLink(Address(port));
+        }
+
+        public static string Address(int port)
+        {
+            return "http://127.0.0.1:" + port + "/";
+        }
+
+        /// <summary>Only web addresses: anything else could start a program.</summary>
+        public static void OpenLink(string address)
+        {
+            Uri uri;
+            if (!Uri.TryCreate(address, UriKind.Absolute, out uri) || (uri.Scheme != "http" && uri.Scheme != "https")) return;
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
         }
     }
 

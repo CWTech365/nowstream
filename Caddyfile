@@ -16,7 +16,8 @@
 
 http://:{$NOWSTREAM_PORT:1560} {
 	bind {$NOWSTREAM_BIND:127.0.0.1}
-	root {$NOWSTREAM_APP:.}/public
+	# Quoted, because a Windows user name can have a space in it.
+	root "{$NOWSTREAM_APP:.}/public"
 	@assets path /build/* /icons/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
 	encode {

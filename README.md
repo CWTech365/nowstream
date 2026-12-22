@@ -47,10 +47,13 @@ NowStream runs on one computer, and everything else at home watches from it. Sta
 
 1. Open the file you downloaded.
 2. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway**. It says this because the file is not code-signed.
-3. Wait about half a minute the first time. NowStream opens in your browser.
-4. Press **Connect playlist** to use the suggested list, or paste the link to your own first.
+3. Press **Install**. You do not need to be an administrator.
+4. NowStream opens in its own window. The first time takes up to a minute.
+5. Press **Connect playlist** to use the suggested list, or paste the link to your own first.
 
-Next time, open the same file again.
+<img src="docs/images/install.png" alt="A question: Install NowStream? with a box for a desktop shortcut and the buttons Open without installing and Install" width="420">
+
+Next time, open **NowStream** from the Start menu or the desktop. You can delete the file you downloaded.
 
 ### Mac
 
@@ -78,14 +81,16 @@ Next time, only the last line is needed.
 
 ## Turn it off
 
-**Closing the browser page does not stop NowStream.** It keeps running so your other devices can carry on watching. When you are finished:
+**On Windows, close the window.** That turns NowStream off, unless you are sharing it with your other devices. Then it keeps running for them, and you turn it off with the power button as below.
+
+**In a browser, closing the page does not stop NowStream.** When you are finished:
 
 <img src="docs/images/off.png" alt="A question: Turn off NowStream? with the buttons Keep watching and Turn off" width="420">
 
 1. On the computer NowStream runs on, open the guide and press the **power button** in the top bar.
 2. Press **Turn off**. The page then says "NowStream is off", and you can close it.
 
-If you have already closed the page:
+If you have already closed the window or page:
 
 - **Windows:** right-click the NowStream icon near the clock and choose **Quit**. It may be behind the small **^** arrow.
 - **Mac and Linux:** press Ctrl+C in the terminal window you started it from.
@@ -124,6 +129,7 @@ You do this once. The computer has to be on, with NowStream running, whenever yo
 | You closed the Windows firewall question, or chose Cancel | Open **Windows Security**, then **Firewall & network protection**, **Allow an app through firewall**, **Change settings**. Tick **Private** for frankenphp, then OK. Windows may ask again after you update NowStream. |
 | The address worked before but not today | Your router may have given the computer a new address. Open Settings on the computer and scan the new code. |
 | "Port 1560 is already in use" | Another program is using it, or NowStream is still running. Turn that off, or restart the computer. |
+| NowStream opens in the browser instead of a window | Your Windows does not have Microsoft's WebView2. Everything works in the browser too. To get the window, install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/consumer/) and open NowStream again. |
 | A channel does not play | Channels in public lists come and go, and some only work in their own country. Try another, or tick **Hide off air**. |
 
 ## Your channels
@@ -152,9 +158,11 @@ Settings has four ready-made themes. **Make your own** asks for four colours, wo
 
 ## Update or remove it
 
-To update, turn NowStream off, download the new version and open it. Your playlists, favourites and themes are kept. On Mac and Linux, delete the old `nowstream` folder before unpacking the new one.
+To update, download the new version and open it. Your playlists, favourites and themes are kept. On Mac and Linux, turn NowStream off first and delete the old `nowstream` folder before unpacking the new one.
 
-To remove it, turn it off, then delete the download and the folder with your data:
+To remove it on Windows, open **Settings**, **Apps**, **Installed apps**, find NowStream and choose **Uninstall**. It asks whether to delete your channels too.
+
+On Mac and Linux, turn it off, then delete the `nowstream` folder and the one with your data. This is where each system keeps the data:
 
 | | Folder |
 | --- | --- |
@@ -204,4 +212,4 @@ Run `composer test`, `npm run types:check`, `composer lint:check`, `npm run lint
 
 ## Licence
 
-[MIT](LICENSE). The downloads include [FrankenPHP](https://github.com/php/frankenphp) (MIT), [PHP](https://www.php.net/license/) and the libraries they need. Channel logos and streams belong to their owners.
+[MIT](LICENSE). The downloads include [FrankenPHP](https://github.com/php/frankenphp) (MIT), [PHP](https://www.php.net/license/) and the libraries they need, and the Windows one includes Microsoft's [WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2) SDK (BSD). Channel logos and streams belong to their owners.
