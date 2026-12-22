@@ -1,0 +1,25 @@
+{
+    "schema_version": 2,
+    "kind": "generated-application",
+    "profile": "application",
+    "overrides": {
+        "examples": [],
+        "features": []
+    },
+    "applied_with": {
+        "base": "v0.2.0",
+        "starter": "1.0.0+no-version-set"
+    },
+    "distribution": "xuple/evolayer-base-starter",
+    "distribution_version": "1.0.0+no-version-set",
+    "framework": "xuple/evolayer-base",
+    "framework_version": "v0.2.0",
+    "lock_policy": "commit",
+    "generated_app": {
+        "identity_finalized": true,
+        "install_directory": "nowstream",
+        "source_starter": "xuple/evolayer-base-starter",
+        "suggested_package_name": "app/nowstream"
+    },
+    "created_at": "2026-12-22T00:57:45+00:00"
+}
