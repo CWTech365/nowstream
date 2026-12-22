@@ -8,9 +8,30 @@ adb shell am start -W -n app.nowstream/.MainActivity
 sleep 5
 adb exec-out screencap -p > android-1-setup.png
 
-# From "Find my computer", down to the address box.
-adb shell input keyevent KEYCODE_DPAD_DOWN
-adb shell input text 10.0.2.2
+read_screen() {
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null || true
+    adb exec-out cat /sdcard/screen.xml > screen.xml || true
+}
+
+# Type the address. A busy emulator can drop input, so check that it arrived.
+for attempt in $(seq 1 10); do
+    read_screen
+    grep -q 'text="10.0.2.2"' screen.xml && break
+    test "$attempt" -lt 10 || { echo 'The address could not be typed.' >&2; exit 1; }
+
+    box=$(grep -o '<node[^>]*class="android.widget.EditText"[^>]*>' screen.xml \
+        | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' || true)
+
+    if [ -n "$box" ]; then
+        read -r left top right bottom <<< "$box"
+        adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+        sleep 2
+        adb shell input text 10.0.2.2
+    fi
+
+    sleep 2
+done
+
 adb shell input keyevent KEYCODE_ENTER
 sleep 20
 adb exec-out screencap -p > android-2-guide.png
@@ -18,8 +39,7 @@ adb exec-out screencap -p > android-2-guide.png
 # A web view may only describe its contents after something has asked for them, so
 # the first answers can be empty.
 for attempt in $(seq 1 10); do
-    adb shell uiautomator dump /sdcard/screen.xml || true
-    adb exec-out cat /sdcard/screen.xml > screen.xml || true
+    read_screen
     grep -q 'All channels' screen.xml && break
 
     if [ "$attempt" -eq 10 ]; then
