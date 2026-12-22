@@ -8,11 +8,11 @@ use Illuminate\Support\Facades\Config;
 use Tests\TestCase;
 
 /**
- * Locks the documented kitchen-sink install posture.
+ * Locks the application install posture: NowStream turns every demo surface off.
  *
  * The canonical list of EVOLAYER_BASE_EXAMPLE_* and EVOLAYER_BASE_FEATURE_*
- * flags lives in config/evolayer.php (package-owned). This starter promises
- * every boolean flag is enabled by default in .env.example, and that the same
+ * flags lives in config/evolayer.php (package-owned). NowStream lists
+ * every boolean flag as disabled in .env.example, and the same
  * set surfaces on the shared Inertia prop. Disabling a flag must propagate to
  * that prop as `false` (the key stays, the value flips) — not merely hide a
  * nav entry — so client code can branch on it. See CONTRIBUTING.md for the
@@ -20,7 +20,7 @@ use Tests\TestCase;
  */
 class KitchenSinkContractTest extends TestCase
 {
-    public function test_env_example_enables_every_documented_flag(): void
+    public function test_env_example_disables_every_documented_flag(): void
     {
         $envKeys = $this->envKeysReadByConfig();
         $envExample = (string) file_get_contents(base_path('.env.example'));
@@ -29,9 +29,9 @@ class KitchenSinkContractTest extends TestCase
 
         foreach ($envKeys as $envKey) {
             $this->assertMatchesRegularExpression(
-                "/^{$envKey}=true\s*$/m",
+                "/^{$envKey}=false\s*$/m",
                 $envExample,
-                ".env.example must set {$envKey}=true to preserve kitchen-sink install posture (README#features).",
+                ".env.example must set {$envKey}=false so NowStream ships without demo surfaces.",
             );
         }
     }

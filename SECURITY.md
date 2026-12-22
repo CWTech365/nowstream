@@ -1,20 +1,10 @@
-# Security Policy
+# Security
 
-## Supported Versions
+Please report a vulnerability privately with GitHub's **Report a vulnerability** button on the Security tab, not in a public issue. Only the latest release gets fixes.
 
-EvoLayer Base Starter is pre-1.0 and published as a developer preview. Security fixes target the current `main` branch and the latest `0.1.x` tag; there is no separate maintained back-version line while on the `0.1` series.
+What to know before running NowStream:
 
-## Reporting a Vulnerability
-
-Do not open a public issue for suspected security vulnerabilities.
-
-Use GitHub's private vulnerability reporting flow for `xuple/evolayer-base-starter`.
-
-Please include:
-
-- Affected starter version or commit SHA.
-- Laravel, PHP, Node, npm, database, and browser/runtime versions where relevant.
-- Reproduction steps from a fresh `composer create-project` install where possible.
-- Whether the issue affects default starter behaviour or an opt-in EvoLayer feature flag.
-
-We will acknowledge valid reports as soon as practical and coordinate fixes before public disclosure.
+- There is no login. By default only the computer it runs on can connect. "Share on home network" (or `--share`) lets anyone on your network use it, so do not forward its port to the internet.
+- The server fetches playlists and streams for you. It refuses addresses inside your own network unless `NOWSTREAM_ALLOW_PRIVATE_STREAMS=true`, and its relay only follows links it signed itself.
+- Playlist links from paid providers often contain a login. NowStream stores the link in its local database and shows only the host name.
+- Problems in EvoLayer Base itself belong to [`xuple/evolayer-base`](https://github.com/xuple/evolayer-base).

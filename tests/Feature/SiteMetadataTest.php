@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Support\SiteMetadata;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Inertia\Inertia;
@@ -11,6 +12,8 @@ use Tests\TestCase;
 
 class SiteMetadataTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_env_example_documents_the_site_and_social_contract(): void
     {
         $env = (string) file_get_contents(base_path('.env.example'));
@@ -20,8 +23,8 @@ class SiteMetadataTest extends TestCase
             'SITE_TITLE_TEMPLATE=',
             'SITE_DESCRIPTION=',
             'SITE_OG_LOCALE=en_GB',
-            'SITE_THEME_COLOR="#064e3b"',
-            'SITE_ROBOTS_DEFAULT="index,follow"',
+            'SITE_THEME_COLOR="#0b2a5c"',
+            'SITE_ROBOTS_DEFAULT="noindex,nofollow"',
             'SOCIAL_IMAGE="/social/og-default.png"',
             'SOCIAL_IMAGE_ALT=',
             'SOCIAL_IMAGE_WIDTH=1200',

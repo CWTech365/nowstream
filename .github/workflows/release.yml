@@ -1,0 +1,197 @@
+name: release
+
+# Builds every download and tries each one before publishing it. Push a tag such
+# as v1.0.0 to release; run it by hand to only build and test.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FRANKENPHP: https://github.com/php/frankenphp/releases/download/v1.13.6
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+
+      - id: version
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) echo "version=${GITHUB_REF_NAME#v}" ;;
+            *) echo "version=0.0.0-build$GITHUB_RUN_NUMBER" ;;
+          esac >> "$GITHUB_OUTPUT"
+
+      - name: Build the frontend
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          npm ci
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate --force
+          php artisan wayfinder:generate --with-form --no-interaction
+          php artisan evolayer:ontology:compile --no-erd --no-interaction
+          npm run build:client
+
+      - name: Assemble the app
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          packaging/build-app.sh "$VERSION" "$RUNNER_TEMP/package/app"
+          cd "$RUNNER_TEMP/package" && zip -qr "$GITHUB_WORKSPACE/app.zip" app
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: app.zip
+          retention-days: 3
+
+  windows:
+    needs: app
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.app.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+
+      - name: Build NowStream.exe
+        shell: powershell
+        run: |
+          curl.exe -fsSLO "$env:FRANKENPHP/frankenphp-windows-x86_64.zip"
+          packaging/windows/build.ps1 -Version $env:VERSION -App app.zip -FrankenPhp frankenphp-windows-x86_64.zip -Out "$PWD\NowStream-Windows-x64.exe"
+
+      - name: Try it
+        shell: bash
+        run: |
+          home="$(cygpath -w "$RUNNER_TEMP")\\nowstream"
+          ./NowStream-Windows-x64.exe --no-browser --home "$home" &
+          bash packaging/smoke-test.sh http://127.0.0.1:1560 || { cat "$RUNNER_TEMP/nowstream/launcher.log"; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download-windows
+          path: NowStream-Windows-x64.exe
+          retention-days: 3
+
+  unix:
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, binary: linux-x86_64, name: Linux-x64 }
+          - { os: ubuntu-24.04-arm, binary: linux-aarch64, name: Linux-arm64 }
+          - { os: macos-latest, binary: mac-arm64, name: macOS-Apple-silicon }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+
+      - name: Assemble
+        run: |
+          curl -fsSLO "$FRANKENPHP/frankenphp-${{ matrix.binary }}"
+          grep "frankenphp-${{ matrix.binary }}\$" packaging/frankenphp.sha256 | shasum -a 256 -c -
+          mkdir -p out/nowstream
+          unzip -q app.zip -d out/nowstream
+          mv "frankenphp-${{ matrix.binary }}" out/nowstream/frankenphp
+          cp packaging/unix/nowstream LICENSE out/nowstream/
+          chmod +x out/nowstream/frankenphp out/nowstream/nowstream
+          tar -czf "NowStream-${{ matrix.name }}.tar.gz" -C out nowstream
+
+      - name: Try it
+        run: |
+          mkdir try && tar -xzf "NowStream-${{ matrix.name }}.tar.gz" -C try
+          try/nowstream/nowstream --no-browser > server.log 2>&1 &
+          bash packaging/smoke-test.sh http://127.0.0.1:1560 || { cat server.log; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download-${{ matrix.name }}
+          path: NowStream-${{ matrix.name }}.tar.gz
+          retention-days: 3
+
+  android:
+    needs: [app, unix]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.app.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: download-Linux-x64
+
+      - name: Build the app
+        run: packaging/android/build.sh "$VERSION" NowStream-Android.apk
+
+      - name: Start a server for it to connect to
+        run: |
+          tar -xzf NowStream-Linux-x64.tar.gz
+          nowstream/nowstream --share --no-browser > server.log 2>&1 &
+          bash packaging/smoke-test.sh http://127.0.0.1:1560
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Try it in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash packaging/android/try.sh NowStream-Android.apk
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-screens
+          path: android-*.png
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download-android
+          path: NowStream-Android.apk
+          retention-days: 3
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [app, windows, unix, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: download-*
+          path: files
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd files && sha256sum * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" files/* --title "NowStream ${GITHUB_REF_NAME#v}" --notes-file packaging/release-notes.md

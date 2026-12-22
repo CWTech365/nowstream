@@ -1,0 +1,79 @@
+#!/bin/sh
+# Starts NowStream on http://127.0.0.1:1560. Your playlists and favourites are
+# kept outside this folder, so updating is just replacing it.
+#
+#   ./nowstream            only this computer can connect
+#   ./nowstream --share    phones, tablets and TVs on your network can too
+#   ./nowstream --no-browser
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+port=${NOWSTREAM_PORT:-1560}
+bind=127.0.0.1
+browser=yes
+
+for option in "$@"; do
+    case $option in
+        --share) bind=0.0.0.0 ;;
+        --no-browser) browser=no ;;
+        *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    esac
+done
+
+if [ -n "${NOWSTREAM_HOME:-}" ]; then
+    data=$NOWSTREAM_HOME
+elif [ "$(uname)" = Darwin ]; then
+    data="$HOME/Library/Application Support/NowStream"
+else
+    data="${XDG_DATA_HOME:-$HOME/.local/share}/nowstream"
+fi
+
+mkdir -p "$data/php" "$data/storage/app" "$data/storage/logs" "$data/storage/framework/cache/data" \
+    "$data/storage/framework/sessions" "$data/storage/framework/views"
+touch "$data/nowstream.sqlite"
+
+if [ ! -s "$data/app.key" ]; then
+    # Made on this computer; it signs the relay links and cookies.
+    (umask 077 && printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" > "$data/app.key")
+fi
+
+cat > "$data/php/php.ini" <<INI
+curl.cainfo="$here/app/cacert.pem"
+openssl.cafile="$here/app/cacert.pem"
+memory_limit=512M
+output_buffering=0
+max_execution_time=300
+display_errors=0
+log_errors=1
+opcache.enable=1
+opcache.max_accelerated_files=20000
+INI
+
+export PHPRC="$data/php"
+export APP_KEY="$(cat "$data/app.key")"
+export APP_URL="http://127.0.0.1:$port"
+export DB_DATABASE="$data/nowstream.sqlite"
+export LARAVEL_STORAGE_PATH="$data/storage"
+export NOWSTREAM_APP="$here/app" NOWSTREAM_BIND="$bind" NOWSTREAM_PORT="$port"
+
+cd "$here/app"
+"$here/frankenphp" php-cli artisan migrate --force --no-interaction
+"$here/frankenphp" php-cli artisan view:cache --no-interaction
+
+echo "NowStream is at http://127.0.0.1:$port (press Ctrl+C to stop)"
+
+if [ "$bind" = 0.0.0.0 ]; then
+    if [ "$(uname)" = Darwin ]; then
+        address=$(ipconfig getifaddr en0 || true)
+    else
+        address=$(hostname -I 2>/dev/null | cut -d' ' -f1 || true)
+    fi
+    [ -z "$address" ] || echo "On other devices, open http://$address:$port"
+fi
+
+if [ "$browser" = yes ]; then
+    opener=$(command -v open || command -v xdg-open || true)
+    [ -z "$opener" ] || (sleep 2; "$opener" "http://127.0.0.1:$port" >/dev/null 2>&1 || true) &
+fi
+
+exec "$here/frankenphp" run --config Caddyfile

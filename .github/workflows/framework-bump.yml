@@ -16,8 +16,6 @@ name: framework-bump
 #   before the first real bump is expected.
 
 on:
-  schedule:
-    - cron: '0 7 * * 1'   # Weekly — Monday 07:00 UTC
   workflow_dispatch:
 
 permissions:

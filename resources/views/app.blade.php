@@ -33,6 +33,9 @@
         <link rel="icon" href="/favicon.ico" sizes="any">
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black">
 
         @fonts
 
@@ -44,6 +47,7 @@
                 'evolayer/base',
                 'evolayer/contact',
                 'evolayer/contact-thank-you',
+                'player',
                 'welcome',
             ];
             $isPublicPreviewComponent = in_array((string) ($page['component'] ?? ''), $publicPreviewComponents, true);

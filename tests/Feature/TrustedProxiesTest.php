@@ -5,6 +5,8 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function (): void {
+    config(['nowstream.allowed_hosts' => ['app.on-forge.com']]);
+
     Route::get('/_trusted-proxies-probe', fn (Request $request) => response()->json([
         'secure' => $request->isSecure(),
         'ip' => $request->ip(),

@@ -108,16 +108,12 @@ class ShellContractTest extends TestCase
         ];
     }
 
-    public function test_public_landing_renders_the_evolayer_base_explainer(): void
+    public function test_public_landing_renders_the_player(): void
     {
-        $component = config('evolayer.base.examples.marketing_pages')
-            ? 'evolayer/base'
-            : 'welcome';
-
         $this->get(route('welcome'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component($component),
+                ->component('player'),
             );
     }
 
@@ -238,7 +234,7 @@ class ShellContractTest extends TestCase
         $vite = (string) file_get_contents(base_path('vite.config.ts'));
         $nginx = (string) file_get_contents(base_path('docs/nginx-dev-vhost.example.conf'));
 
-        $this->assertStringContainsString('INERTIA_SSR_ENABLED=true', $env);
+        $this->assertStringContainsString('INERTIA_SSR_ENABLED=false', $env);
         $this->assertStringContainsString('INERTIA_SSR_URL=http://127.0.0.1:13714', $env);
         $this->assertStringContainsString('INERTIA_SSR_HOT_URL=', $env);
         $this->assertStringContainsString("env('INERTIA_SSR_ENABLED', true)", $inertia);

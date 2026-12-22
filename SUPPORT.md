@@ -1,21 +1,5 @@
 # Support
 
-EvoLayer Base Starter is a free, public MIT starter. There is no paid support SLA for the free starter.
+Open an issue with your device, the NowStream version (at the bottom of Settings) and what happened.
 
-## Where To Ask
-
-- Reproducible bugs: open a GitHub issue on `xuple/evolayer-base-starter`.
-- Security reports: follow [SECURITY.md](SECURITY.md); do not open public issues for vulnerabilities.
-- Usage questions and design discussion: use GitHub discussions if enabled, or the public issue tracker with a clear question.
-
-## Before Opening An Issue
-
-Please include:
-
-- Starter version or commit SHA.
-- Laravel, PHP, Node, npm, and database versions.
-- Whether you used `composer create-project`, cloned the repo directly, or added an uncommitted local path repository override.
-- Exact commands run and the full error output.
-- Whether the feature is default starter behaviour or enabled by an `EVOLAYER_BASE_*` flag.
-
-Issues without enough reproduction detail may be closed or converted to a discussion.
+A single channel that will not play is usually off air or limited to its own country, and NowStream cannot fix that. Channels in the iptv-org list are maintained at [iptv-org/iptv](https://github.com/iptv-org/iptv).

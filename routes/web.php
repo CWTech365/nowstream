@@ -1,16 +1,21 @@
 <?php
 
 use App\Http\Controllers\EvoLayerAttachmentController;
+use App\Http\Controllers\Tv\GuideController;
+use App\Http\Controllers\Tv\PlayerController;
+use App\Http\Controllers\Tv\PlaylistController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-// Public "/" uses the package explainer while that managed surface is enabled,
-// then falls back to the host-owned Laravel welcome page when the application
-// profile removes package examples.
-Route::inertia(
-    '/',
-    config('evolayer.base.examples.marketing_pages') ? 'evolayer/base' : 'welcome',
-)->name('welcome');
+// The TV app. It keeps the starter's `welcome` name because the shared layouts
+// link to it.
+Route::get('/', PlayerController::class)->name('welcome');
+
+Route::post('playlists', [PlaylistController::class, 'store'])->name('playlists.store');
+Route::post('playlists/{playlist}/refresh', [PlaylistController::class, 'refresh'])->name('playlists.refresh');
+Route::delete('playlists/{playlist}', [PlaylistController::class, 'destroy'])->name('playlists.destroy');
+Route::post('channels/{channel}/favourite', [GuideController::class, 'favourite'])->name('channels.favourite');
+Route::post('channels/{channel}/report', [GuideController::class, 'report'])->name('channels.report');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Greeting hour is computed server-side and passed as a prop so the SSR

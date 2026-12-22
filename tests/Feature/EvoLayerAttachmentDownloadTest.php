@@ -56,6 +56,10 @@ function attachmentAdmin(): User
 
 function attachmentStorageDoctorCheck(): array
 {
+    // The lazy database refresh runs its own Artisan command on first use. If
+    // that happened inside the doctor call, it would replace the output below.
+    User::query()->exists();
+
     Artisan::call('evolayer:doctor', [
         '--production' => true,
         '--json' => true,

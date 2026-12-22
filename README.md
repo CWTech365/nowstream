@@ -1,82 +1,105 @@
-# nowstream
+# NowStream
+
+Watch live TV from an M3U playlist, in a guide like the one on your set-top box. NowStream runs on your own computer; phones, tablets and TVs at home open it in a browser or the Android app.
 
 > **Your application** — created from [`xuple/evolayer-base-starter`](https://github.com/xuple/evolayer-base-starter), **not the public starter.** See `AGENTS.md` / `CLAUDE.md` for agent guidance and the starter→app boundary.
-
-A Laravel · React · Inertia application built on **EvoLayer Base** — the AI / ontology / blocks substrate for the `laravel/ai` SDK.
 
 <!-- evolayer-application-profile:start -->
 > **Operational profile: application.** Public registration, known demo credentials, and bundled example surfaces are disabled. Regenerate Wayfinder and ontology contracts, run the Starter verification gates, and deliberately update the exact Base pin when adopting a reviewed release.
 <!-- evolayer-application-profile:end -->
 
-## Getting started
+## Download
 
-The `create-project` hook already generated an app key, an SQLite database, ran migrations + seeders, and compiled the Wayfinder/ontology caches. To run it locally:
-
-```bash
-composer install
-npm install
-composer dev          # server + queue + logs + Vite together
-```
-
-## How the pieces fit
-
-- **You own** your routes, models, config, branding, and any surface you eject.
-- **EvoLayer Base manages** the AI runtime, ontology, `evolayer:*` commands, and example surfaces — kept current via `composer evolayer:resync` so your tree stays clean. **Never edit `vendor/`.**
-- **Ejecting empowers you:** `php artisan evolayer:eject <surface>` hands you full ownership of a managed surface's code.
-
-| Layer | Owns |
+| Your device | Download |
 | --- | --- |
-| `xuple/evolayer-base` (package) | Examples, blocks, agents, ontology, `evolayer:*` commands, the `evolayer.base.*` config shape |
-| **this app** | Your routes, pages, models, config, branding, migrations, deployment |
+| Windows 10 or 11 (64-bit) | [NowStream-Windows-x64.exe](https://github.com/CWTech365/nowstream/releases/latest/download/NowStream-Windows-x64.exe) |
+| Mac with Apple silicon | [NowStream-macOS-Apple-silicon.tar.gz](https://github.com/CWTech365/nowstream/releases/latest/download/NowStream-macOS-Apple-silicon.tar.gz) |
+| Linux PC | [NowStream-Linux-x64.tar.gz](https://github.com/CWTech365/nowstream/releases/latest/download/NowStream-Linux-x64.tar.gz) |
+| Raspberry Pi and other 64-bit ARM | [NowStream-Linux-arm64.tar.gz](https://github.com/CWTech365/nowstream/releases/latest/download/NowStream-Linux-arm64.tar.gz) |
+| Android phone, tablet or TV | [NowStream-Android.apk](https://github.com/CWTech365/nowstream/releases/latest/download/NowStream-Android.apk) |
+| iPhone or iPad | Use Safari, see [below](#on-your-phone-tablet-or-tv) |
 
-## Example surfaces & feature flags
+The phone and TV apps show the NowStream running on your computer, so start with one of the first four.
 
-Every bundled surface toggles independently via an `EVOLAYER_BASE_EXAMPLE_*` flag in `.env` (substrate capabilities use `EVOLAYER_BASE_FEATURE_*`). Set a flag to `false` to drop that surface's routes and sidebar entry.
+**Windows.** Open the file. It is not code-signed, so Windows may show "Windows protected your PC": choose **More info**, then **Run anyway**. The first start takes about half a minute. NowStream then opens at `http://127.0.0.1:1560` and stays in the system tray, where you can quit it.
 
-| Flag | What it adds |
+**Mac.** In Terminal, in the folder you downloaded to:
+
+```bash
+tar -xzf NowStream-macOS-Apple-silicon.tar.gz
+xattr -dr com.apple.quarantine nowstream   # it is not signed by Apple
+./nowstream/nowstream
+```
+
+There is no download for Intel Macs, because the server NowStream is built on has none.
+
+**Linux.**
+
+```bash
+tar -xzf NowStream-Linux-x64.tar.gz
+./nowstream/nowstream
+```
+
+## Your channels
+
+On first start, paste the link to any M3U playlist. The suggested one is [iptv-org](https://github.com/iptv-org/iptv)'s list of publicly available channels. NowStream reads every channel in it, with logos, categories and countries, and checks for changes every 12 hours.
+
+NowStream does not host or provide any video. Channels in public lists come and go: some are off air, and some only work in their own country. NowStream marks the ones that failed so you can hide them.
+
+| Key | Does |
 | --- | --- |
-| `EVOLAYER_BASE_EXAMPLE_MARKETING_PAGES` | Public `/about` explainer alias (authenticated `/home` is host-owned, always on) |
-| `EVOLAYER_BASE_EXAMPLE_THREAD_STUDIO` | ThreadStudio — streaming AI compose with structured output |
-| `EVOLAYER_BASE_EXAMPLE_PRD_STUDIO` | PRD Studio — turn notes into scoped requirements |
-| `EVOLAYER_BASE_EXAMPLE_ADMIN_INBOX` | Admin inbox for contact-form submissions |
-| `EVOLAYER_BASE_EXAMPLE_CONTACT_AI` | AI-assisted contact form (triage, auto-tagging) |
-| `EVOLAYER_BASE_EXAMPLE_VOICE_INPUT` | Voice-input block |
-| `EVOLAYER_BASE_EXAMPLE_AI_TEXT_FIELD` | `<AiTextField>` — inline streaming suggestions |
-| `EVOLAYER_BASE_FEATURE_CONTACT_ATTACHMENTS` | Contact-form attachments (medialibrary) |
+| Up, Down | Next and previous channel |
+| Left | Back to the last channel |
+| 0 to 9 | Tune to a channel number |
+| Esc or G | Open and close the guide |
+| F | Full screen |
+| M | Mute |
+| H | Add to favourites |
 
-## AI providers
+## On your phone, tablet or TV
 
-EvoLayer Base streams structured output via the `laravel/ai` SDK (defaults to **Gemini**; also supports OpenAI, Anthropic, DeepSeek, Groq, xAI, Mistral, Ollama). Set your provider key in `.env` (`GEMINI_API_KEY`, `OPENAI_API_KEY`, …) then verify end to end:
+1. On the computer, right-click the NowStream tray icon and turn on **Share on home network**. On Mac and Linux, start it with `./nowstream/nowstream --share`. If the firewall asks, allow private networks.
+2. Settings in NowStream now shows an address such as `http://192.168.1.20:1560`.
+3. **Android:** install the APK and choose **Find my computer**. **iPhone and iPad:** open the address in Safari, then Share, **Add to Home Screen**. **Anything else:** open the address in a browser.
+
+Anyone on your network can use it while sharing is on, because there is no login. Do not open the port to the internet.
+
+## Settings for the server
+
+Set these as environment variables before starting NowStream.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NOWSTREAM_REFRESH_HOURS` | `12` | How often playlists are checked for changes |
+| `NOWSTREAM_FIND_LOGOS` | `true` | Look for another logo when a channel has none, or one on Imgur, which does not serve the UK |
+| `NOWSTREAM_ALLOW_PRIVATE_STREAMS` | `false` | Allow playlists and streams from your own network, such as a TV tuner |
+| `NOWSTREAM_ALLOWED_HOSTS` | | Extra host names to answer to, separated by commas |
+
+Your playlists and favourites are kept in `%LOCALAPPDATA%\NowStream\data` on Windows, `~/Library/Application Support/NowStream` on Mac and `~/.local/share/nowstream` on Linux. To uninstall, delete that folder and the download (on Windows, all of `%LOCALAPPDATA%\NowStream`).
+
+## Development
+
+NowStream is a Laravel, React and Inertia app on [EvoLayer Base](https://evodevops.com/evolayer-base/docs). You need PHP 8.4 or newer, Composer and Node 24.
 
 ```bash
-php artisan evolayer:ai:stream-check gemini
+composer install && npm install
+cp .env.example .env && php artisan key:generate
+touch database/database.sqlite && php artisan migrate
+composer dev
 ```
 
-If streaming misbehaves, run `php artisan evolayer:doctor` — it health-checks the install (including the committed `laravel/ai` structured-streaming patch).
+| Where | What |
+| --- | --- |
+| `app/Support/Iptv` | Playlist parser, importer, logo finder, stream relay |
+| `app/Http/Controllers/Tv`, `routes/tv.php` | Guide and relay endpoints |
+| `resources/js/pages/player.tsx`, `resources/js/components/tv` | The TV interface |
+| `resources/js/lib/playback.ts` | Chooses how to play each channel |
+| `packaging` | The downloads, built and tried by `.github/workflows/release.yml` |
 
-## Updating the framework
+A browser plays a channel directly when it can. When the channel's server does not allow that, needs special headers, or only speaks plain http, the same stream goes through NowStream's relay.
 
-```bash
-composer update xuple/evolayer-base
-composer evolayer:resync
-```
+Run `composer test`, `npm run types:check`, `composer lint:check`, `npm run lint:check` and `npm run format:check` before sending a change. On Windows, EvoLayer's own profile tests fail because it does not support changing managed files there; they pass on Linux and in CI.
 
-`evolayer:resync` is manifest-safe — it updates pristine stubs, keeps your edits, and skips ejected surfaces (`--force` to overwrite local edits, `--dry-run` to preview). Fix package internals [upstream](https://github.com/xuple/evolayer-base), then resync here — never by editing `vendor/`.
+## Licence
 
-## Tooling & verification
-
-```bash
-composer dev          # server + queue + logs + Vite
-php artisan evolayer:doctor
-composer test         # Pest 4
-composer lint         # Pint
-npm run types:check   # tsc --noEmit
-npm run build         # Vite client + SSR
-```
-
-This app is pre-wired for AI coding agents (Claude Code, Codex, OpenCode, Cursor) via [Laravel Boost](https://laravel.com/docs/boost) — see `AGENTS.md` / `CLAUDE.md`. Boost is a `require-dev` dependency, so the MCP layer needs dev dependencies installed.
-
-## Notes
-
-- Commit `composer.lock` for reproducible installs (team / CI / production).
-- Optional: claim your own Composer package name with `composer config name app/nowstream`.
+[MIT](LICENSE). The downloads include [FrankenPHP](https://github.com/php/frankenphp) (MIT), [PHP](https://www.php.net/license/) and the libraries they need. Channel logos and streams belong to their owners.
