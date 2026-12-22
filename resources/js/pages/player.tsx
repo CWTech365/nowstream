@@ -19,15 +19,21 @@ import {
 import { Brand } from '@/components/tv/brand';
 import { ChannelLogo } from '@/components/tv/channel-logo';
 import { Guide } from '@/components/tv/guide';
+import { NowPlaying } from '@/components/tv/now-playing';
 import { PlaylistForm } from '@/components/tv/playlist-form';
 import { SettingsDialog } from '@/components/tv/settings-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useChannelPlayer } from '@/hooks/use-channel-player';
+import { useLayout } from '@/hooks/use-layout';
 import { useLineup } from '@/hooks/use-lineup';
+import { useTheme } from '@/hooks/use-theme';
+import { fitLayout } from '@/lib/layout';
+import type { SavedTheme } from '@/lib/theme';
 import {
     describeChannel,
     fetchChannelByNumber,
+    fetchChannels,
     fetchGuide,
     saveFavourite,
 } from '@/lib/tv-api';
@@ -43,6 +49,7 @@ import { cn } from '@/lib/utils';
 type Props = {
     playlists: Playlist[];
     lastChannel: Channel | null;
+    themes: SavedTheme[];
     suggestedPlaylist: string;
     network: Network;
     version: string;
@@ -67,15 +74,31 @@ function subscribeToWidth(callback: () => void) {
 
 export default function Player(props: Props) {
     if (props.playlists.length === 0) {
-        return <Setup suggestedPlaylist={props.suggestedPlaylist} />;
+        return (
+            <Setup
+                suggestedPlaylist={props.suggestedPlaylist}
+                themes={props.themes}
+            />
+        );
     }
 
     return <Television {...props} />;
 }
 
-function Setup({ suggestedPlaylist }: { suggestedPlaylist: string }) {
+function Setup({
+    suggestedPlaylist,
+    themes,
+}: Pick<Props, 'suggestedPlaylist' | 'themes'>) {
+    const { surface } = useTheme(themes);
+
     return (
-        <main className="dark flex min-h-dvh items-center justify-center bg-linear-to-b from-[#0b2a5c] to-[#04122b] p-6 text-white">
+        <main
+            style={surface.style}
+            className={cn(
+                surface.className,
+                'flex min-h-dvh items-center justify-center bg-linear-to-b from-guide-from to-guide-to p-6',
+            )}
+        >
             <Head title="Set up" />
             <div className="w-full max-w-md space-y-6">
                 <Brand />
@@ -83,7 +106,7 @@ function Setup({ suggestedPlaylist }: { suggestedPlaylist: string }) {
                     <h1 className="text-3xl font-semibold tracking-tight">
                         Connect your channels
                     </h1>
-                    <p className="text-sky-100/80">
+                    <p className="text-muted-foreground">
                         Paste a playlist link and NowStream will find every
                         channel in it. The link below is iptv-org&rsquo;s list
                         of publicly available channels.
@@ -95,7 +118,16 @@ function Setup({ suggestedPlaylist }: { suggestedPlaylist: string }) {
     );
 }
 
-function Television({ playlists, lastChannel, network, version }: Props) {
+function Television({
+    playlists,
+    lastChannel,
+    themes,
+    network,
+    version,
+}: Props) {
+    const theme = useTheme(themes);
+    const [savedLayout, saveLayout] = useLayout();
+    const [recent, setRecent] = useState<Channel[]>([]);
     const videoRef = useRef<HTMLVideoElement>(null);
     const rootRef = useRef<HTMLDivElement>(null);
     const [current, setCurrent] = useState<Channel | null>(lastChannel);
@@ -115,10 +147,22 @@ function Television({ playlists, lastChannel, network, version }: Props) {
         () => true,
     );
 
+    const layout = fitLayout(savedLayout, isWide);
+
     const playlistVersion = playlists
         .map((playlist) => `${playlist.id}@${playlist.importedAt}`)
         .join();
-    const lineup = useLineup(filters, playlistVersion);
+    // A category taken off the screen must not go on narrowing the list.
+    const noCategories = layout.categories === 'hidden';
+    const shownFilters: Filters = {
+        ...filters,
+        list: noCategories ? '' : filters.list,
+        category:
+            noCategories || layout.without.includes(filters.category)
+                ? ''
+                : filters.category,
+    };
+    const lineup = useLineup(shownFilters, playlistVersion);
     const { status, retry } = useChannelPlayer(videoRef, current, () =>
         setMuted(true),
     );
@@ -130,6 +174,16 @@ function Television({ playlists, lastChannel, network, version }: Props) {
             .then(setGuide)
             .catch(() => undefined);
     }, [playlistVersion]);
+
+    useEffect(() => {
+        if (!guideOpen) {
+            return;
+        }
+
+        fetchChannels({ ...noFilters, list: 'recent' }, 1)
+            .then(({ channels }) => setRecent(channels.slice(0, 9)))
+            .catch(() => undefined);
+    }, [guideOpen, playlistVersion]);
 
     // The banner fades once the picture is up and nothing has been pressed.
     useEffect(() => {
@@ -256,6 +310,8 @@ function Television({ playlists, lastChannel, network, version }: Props) {
         const typing = target.matches?.('input, select, textarea');
 
         if (
+            // Escape has just closed the settings.
+            event.defaultPrevented ||
             settingsOpen ||
             event.ctrlKey ||
             event.metaKey ||
@@ -307,9 +363,11 @@ function Television({ playlists, lastChannel, network, version }: Props) {
     return (
         <div
             ref={rootRef}
+            style={theme.surface.style}
             onPointerMove={() => !showGuide && wake()}
             className={cn(
-                'dark fixed inset-0 flex flex-col overflow-hidden bg-black text-white',
+                theme.surface.className,
+                'fixed inset-0 flex flex-col overflow-hidden bg-black',
                 !showGuide && !showBar && 'cursor-none',
             )}
         >
@@ -318,10 +376,20 @@ function Television({ playlists, lastChannel, network, version }: Props) {
             {/* One video element throughout: opening the guide only moves it. */}
             <div
                 className={cn(
-                    'relative shrink-0 overflow-hidden bg-black',
-                    showGuide
-                        ? 'aspect-video w-full md:absolute md:top-4 md:right-4 md:z-10 md:w-[34%] md:rounded-lg'
-                        : 'absolute inset-0',
+                    'relative shrink-0 overflow-hidden bg-black text-white',
+                    !showGuide || (isWide && layout.preview === 'hidden')
+                        ? 'absolute inset-0'
+                        : isWide
+                          ? 'absolute top-4 z-10 aspect-video rounded-lg'
+                          : 'aspect-video w-full',
+                    showGuide &&
+                        isWide &&
+                        {
+                            right: 'right-4 w-[34%]',
+                            left: 'left-4 w-[34%]',
+                            top: 'left-4 h-[38dvh]',
+                            hidden: '',
+                        }[layout.preview],
                 )}
             >
                 <video
@@ -406,7 +474,7 @@ function Television({ playlists, lastChannel, network, version }: Props) {
             {showGuide && (
                 <Guide
                     guide={guide}
-                    filters={filters}
+                    filters={shownFilters}
                     onFilter={(change) =>
                         setFilters((active) => ({ ...active, ...change }))
                     }
@@ -419,26 +487,26 @@ function Television({ playlists, lastChannel, network, version }: Props) {
                     onPlay={watch}
                     onFavourite={toggleFavourite}
                     onSettings={() => setSettingsOpen(true)}
-                />
-            )}
-
-            {guideOpen && isWide && current && (
-                <aside className="absolute right-4 bottom-4 z-10 w-[34%] space-y-2 text-sm">
-                    <p className="text-lg font-semibold">{current.name}</p>
-                    <p className="text-sky-100/80">
-                        Channel {current.number}, {describeChannel(current)}
-                    </p>
-                    <p className="text-xs text-sky-100/60">
-                        Arrows to browse, Enter to watch, Esc for full picture,
-                        numbers to tune
-                    </p>
-                </aside>
+                    layout={layout}
+                    wide={isWide}
+                >
+                    {isWide && current && layout.preview !== 'hidden' && (
+                        <NowPlaying
+                            channel={current}
+                            recent={recent
+                                .filter(({ id }) => id !== current.id)
+                                .slice(0, 8)}
+                            preview={layout.preview}
+                            onPlay={watch}
+                        />
+                    )}
+                </Guide>
             )}
 
             {current && !showGuide && (
                 <div
                     className={cn(
-                        'absolute inset-x-0 bottom-0 bg-linear-to-t from-[#04122b] via-[#04122b]/90 to-transparent px-6 pt-16 pb-6 transition-opacity motion-reduce:transition-none',
+                        'absolute inset-x-0 bottom-0 bg-linear-to-t from-player-scrim from-75% to-transparent px-6 pt-16 pb-6 transition-opacity motion-reduce:transition-none',
                         showBar
                             ? 'opacity-100'
                             : 'pointer-events-none opacity-0',
@@ -451,17 +519,17 @@ function Television({ playlists, lastChannel, network, version }: Props) {
                             className="h-16 w-24"
                         />
                         <div className="min-w-0 flex-1">
-                            <p className="text-sm text-sky-100/80 tabular-nums">
+                            <p className="text-sm text-muted-foreground tabular-nums">
                                 {current.number}
                             </p>
                             <p className="truncate text-2xl font-semibold">
                                 {current.name}
                             </p>
-                            <p className="truncate text-sm text-sky-100/80">
+                            <p className="truncate text-sm text-muted-foreground">
                                 {describeChannel(current)}
                             </p>
                         </div>
-                        <div className="flex gap-1 [&_button]:hover:bg-white/15 [&_button]:hover:text-white">
+                        <div className="flex gap-1">
                             {previous && (
                                 <Button
                                     variant="ghost"
@@ -497,7 +565,8 @@ function Television({ playlists, lastChannel, network, version }: Props) {
                             >
                                 <Heart
                                     className={cn(
-                                        current.favourite && 'fill-current',
+                                        current.favourite &&
+                                            'fill-current text-favourite',
                                     )}
                                 />
                             </Button>
@@ -531,7 +600,7 @@ function Television({ playlists, lastChannel, network, version }: Props) {
             {(digits || notice) && (
                 <p
                     role="status"
-                    className="absolute top-6 left-6 z-20 rounded-md bg-[#0b2a5c] px-4 py-2 text-2xl font-semibold tabular-nums"
+                    className="absolute top-6 left-6 z-20 rounded-md bg-popover px-4 py-2 text-2xl font-semibold tabular-nums"
                 >
                     {digits || notice}
                 </p>
@@ -543,6 +612,12 @@ function Television({ playlists, lastChannel, network, version }: Props) {
                 playlists={playlists}
                 network={network}
                 version={version}
+                theme={theme}
+                themes={themes}
+                layout={savedLayout}
+                onLayout={saveLayout}
+                wide={isWide}
+                categories={guide?.categories.map(({ name }) => name) ?? []}
             />
         </div>
     );

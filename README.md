@@ -56,6 +56,12 @@ NowStream does not host or provide any video. Channels in public lists come and 
 | M | Mute |
 | H | Add to favourites |
 
+## Your colours and layout
+
+Settings has four ready-made themes. **Make your own** asks for four colours, works out the rest, and warns you if something would be hard to read. Themes you save are offered on every device, and each device remembers which one it uses. To share one, copy its theme code.
+
+**Change the layout** sets how channels are shown (list, logos or compact), where the small picture and categories go, the order of the categories, and the size of everything. Pick the TV size to read it from the sofa. Each device keeps its own layout.
+
 ## On your phone, tablet or TV
 
 1. On the computer, right-click the NowStream tray icon and turn on **Share on home network**. On Mac and Linux, start it with `./nowstream/nowstream --share`. If the firewall asks, allow private networks.

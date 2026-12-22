@@ -249,7 +249,7 @@ export default defineConfig(({ command, mode }) => {
                 input: ['resources/css/app.css', 'resources/js/app.tsx'],
                 refresh: true,
                 fonts: [
-                    fontsource('Instrument Sans', {
+                    fontsource('Figtree', {
                         subsets: ['latin', 'latin-ext'],
                         weights: [400, 500, 600],
                     }),

@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(), 0);
         root.removeAllViews();
         web = new WebView(this);
-        web.setBackgroundColor(0xFF04122B);
+        web.setBackgroundColor(0xFF041A3A);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setMediaPlaybackRequiresUserGesture(false);

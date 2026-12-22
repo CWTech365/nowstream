@@ -1,3 +1,12 @@
+**New in 1.1**
+
+- A new logo, font and colours. The highlighted channel, the one you are watching, favourites and off-air channels are easier to tell apart, and dark channel logos can now be seen.
+- Themes: four ready-made ones, or make your own from four colours. Themes are shared between your devices, and with other people as a short code.
+- Layouts for each device: list, logos or compact, where the picture and categories go, category order, and a TV size.
+- The guide shows recently watched channels, and the arrow keys now reach search and Settings.
+
+Your playlists and favourites are kept when you update. **Android:** uninstall the old app before installing this one, then connect it to your computer again.
+
 | Your device | Download |
 | --- | --- |
 | Windows 10 or 11 (64-bit) | `NowStream-Windows-x64.exe` |

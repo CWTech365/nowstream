@@ -4,6 +4,7 @@ use App\Http\Controllers\EvoLayerAttachmentController;
 use App\Http\Controllers\Tv\GuideController;
 use App\Http\Controllers\Tv\PlayerController;
 use App\Http\Controllers\Tv\PlaylistController;
+use App\Http\Controllers\Tv\ThemeController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -14,6 +15,9 @@ Route::get('/', PlayerController::class)->name('welcome');
 Route::post('playlists', [PlaylistController::class, 'store'])->name('playlists.store');
 Route::post('playlists/{playlist}/refresh', [PlaylistController::class, 'refresh'])->name('playlists.refresh');
 Route::delete('playlists/{playlist}', [PlaylistController::class, 'destroy'])->name('playlists.destroy');
+Route::post('themes', [ThemeController::class, 'store'])->name('themes.store');
+Route::put('themes/{theme}', [ThemeController::class, 'update'])->name('themes.update');
+Route::delete('themes/{theme}', [ThemeController::class, 'destroy'])->name('themes.destroy');
 Route::post('channels/{channel}/favourite', [GuideController::class, 'favourite'])->name('channels.favourite');
 Route::post('channels/{channel}/report', [GuideController::class, 'report'])->name('channels.report');
 

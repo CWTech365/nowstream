@@ -24,7 +24,6 @@ test "$code" -gt 0 || code=1
 cp -R "$here/res" "$work/res"
 mkdir -p "$work/res/mipmap-xxxhdpi"
 cp "$here/../../public/icons/icon-192.png" "$work/res/mipmap-xxxhdpi/icon.png"
-cp "$here/../../public/icons/icon-maskable-512.png" "$work/res/mipmap-xxxhdpi/icon_foreground.png"
 
 "$tools/aapt2" compile --dir "$work/res" -o "$work/res.zip"
 "$tools/aapt2" link -I "$platform" --manifest "$here/AndroidManifest.xml" --java "$work/gen" \

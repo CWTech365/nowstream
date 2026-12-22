@@ -52,6 +52,7 @@ jobs:
           php artisan evolayer:ontology:compile --no-erd --no-interaction
 
       - run: npm run types:check
+      - run: npm run test:js
       - run: npm run build
       - run: php artisan evolayer:doctor --no-ansi
       - run: composer test

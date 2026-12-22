@@ -23,7 +23,7 @@ class SiteMetadataTest extends TestCase
             'SITE_TITLE_TEMPLATE=',
             'SITE_DESCRIPTION=',
             'SITE_OG_LOCALE=en_GB',
-            'SITE_THEME_COLOR="#0b2a5c"',
+            'SITE_THEME_COLOR="#0c2c59"',
             'SITE_ROBOTS_DEFAULT="noindex,nofollow"',
             'SOCIAL_IMAGE="/social/og-default.png"',
             'SOCIAL_IMAGE_ALT=',

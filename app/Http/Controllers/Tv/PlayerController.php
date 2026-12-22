@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tv;
 use App\Http\Controllers\Controller;
 use App\Models\Channel;
 use App\Models\Playlist;
+use App\Models\Theme;
 use App\Support\Network;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -25,6 +26,7 @@ class PlayerController extends Controller
                     'importedAt' => $playlist->imported_at?->toIso8601String(),
                 ]),
             'lastChannel' => Channel::query()->whereNotNull('watched_at')->latest('watched_at')->first()?->toGuide(),
+            'themes' => Theme::query()->orderBy('id')->get(['id', 'name', 'colours']),
             'suggestedPlaylist' => config('nowstream.suggested_playlist'),
             'network' => Network::describe(),
             'version' => config('nowstream.version'),

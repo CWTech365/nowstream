@@ -44,14 +44,14 @@ export function ChannelLogo({
     return (
         <span
             className={cn(
-                'relative flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-white/10 p-1',
+                'relative flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-logo-tile p-1',
                 className,
             )}
         >
             {(!url || shown !== url) && (
                 <span
                     aria-hidden
-                    className="absolute truncate text-xs font-semibold text-sky-100/80"
+                    className="absolute truncate text-xs font-semibold text-black/70"
                 >
                     {channel.name
                         .split(/\s+/)
@@ -84,7 +84,8 @@ export function ChannelLogo({
                     }}
                     onError={() => setBroken((urls) => [...urls, url])}
                     className={cn(
-                        'max-h-full max-w-full object-contain',
+                        // The edge keeps white logos visible on the light tile.
+                        'max-h-full max-w-full object-contain drop-shadow-[0_0_1px_rgb(2_13_30/0.75)]',
                         shown !== url && 'opacity-0',
                     )}
                 />
